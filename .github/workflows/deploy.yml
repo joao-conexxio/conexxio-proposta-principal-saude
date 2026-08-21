@@ -1,0 +1,69 @@
+name: Publicar no servidor
+
+# Dispara a cada push na branch prd. A main fica de fora de propósito: ela
+# guarda a versão institucional e não deve ir ao ar por acidente.
+on:
+  push:
+    branches: [prd]
+  # Permite republicar pela aba Actions sem precisar de um commit novo.
+  workflow_dispatch:
+
+# Dois pushes seguidos não podem subir arquivos ao mesmo tempo pelo mesmo FTP.
+# `cancel-in-progress: false` porque cancelar no meio de um envio deixaria o
+# servidor com metade dos arquivos novos e metade dos velhos.
+concurrency:
+  group: publicar-prd
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Falha antes de enviar qualquer coisa, não depois.
+      - name: Conferir tipos
+        run: npm run typecheck
+
+      - name: Gerar o site
+        env:
+          # Vazio publica na raiz do domínio; /lps/empresa-de-ia publica na
+          # subpasta. Errar isto é o que faz o site subir "sem CSS": o HTML
+          # carrega e todo o resto dá 404.
+          NEXT_PUBLIC_BASE_PATH: ${{ vars.BASE_PATH }}
+        run: npm run build
+
+      - name: Mostrar o destino
+        run: |
+          echo "basePath : '${{ vars.BASE_PATH }}'   (vazio = raiz do domínio)"
+          echo "pasta    : '${{ vars.FTP_DIR }}'"
+          echo "arquivos : $(find out -type f | wc -l)"
+          test -f out/.htaccess && echo ".htaccess: presente" || echo ".htaccess: AUSENTE"
+
+      - name: Enviar por FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          # A HostGator aceita FTPS explícito. Se o certificado do servidor der
+          # erro de validação, troque para `ftps-legacy`, e só use `ftp` puro
+          # como último recurso: sem TLS, a senha trafega em texto claro.
+          protocol: ftps
+          local-dir: ./out/
+          server-dir: ${{ vars.FTP_DIR }}
+          # A ação guarda um índice do que já subiu e envia só o que mudou.
+          # `dangerous-clean-slate: false` impede que ela apague a pasta antes
+          # de começar, o que seria destrutivo se o envio falhasse no meio.
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
