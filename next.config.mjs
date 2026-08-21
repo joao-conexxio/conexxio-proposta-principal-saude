@@ -1,17 +1,15 @@
 /**
- * A LP é publicada como HTML estático. `output: 'export'` gera uma pasta `out/`
- * que sobe tanto num subdiretório do WordPress quanto na raiz de um host estático.
+ * A página é publicada como HTML estático. `output: 'export'` gera uma pasta
+ * `out/` pronta para qualquer host estático.
  *
- * BASE_PATH controla o subdiretório. O canonical atual aponta para
- * conexxio.com.br/lps/empresa-de-ia/, então é esse o padrão em produção; em dev
- * fica vazio para o servidor local responder na raiz.
+ * BASE_PATH controla o subdiretório. O GitHub Pages serve o projeto em
+ * /<nome-do-repo>/, e é aí que quase todo deploy quebra: sem o prefixo, todos
+ * os assets de _next/ dão 404 e a página vem sem CSS.
  *
- *   npm run build                                  → /lps/empresa-de-ia
- *   NEXT_PUBLIC_BASE_PATH= npm run build           → raiz
+ *   NEXT_PUBLIC_BASE_PATH=/conexxio-proposta-principal-saude npm run build
+ *   npm run dev                                    → raiz, sem prefixo
  */
-const basePath =
-  process.env.NEXT_PUBLIC_BASE_PATH ??
-  (process.env.NODE_ENV === 'production' ? '/lps/empresa-de-ia' : '')
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
