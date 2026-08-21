@@ -1,0 +1,4 @@
+# Esta página é uma PROPOSTA de site, não o site oficial da Principal Saúde.
+# O site real é https://principalsaude.com.br/
+User-agent: *
+Disallow: /
